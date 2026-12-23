@@ -25,8 +25,8 @@ BOSHLANGICH = [
     ("shoshilinch, tezda, zudlik bilan, srochno", "Shoshilinch bo'lsa, iltimos, qo'ng'iroq qiling."),
     ("qayerdasan, qayerdasiz, qatdasan, qattasan", "Hozir javob bera olmayman, keyinroq yozaman."),
     ("nima qilyapsan, nima qilyapsiz, bandmisan, bandmisiz", "Hozir biroz bandman, bo'shashim bilan yozaman."),
-    ("salom, slm, assalom, assalomu alaykum", "Vaalaykum assalom! | Salom, tez orada javob yozaman."),
-    ("rahmat, raxmat", "Arzimaydi!"),
+    ("salom, slm, assalom, assalomu alaykum", "Vaalaykum assalom. | Salom, tez orada yozaman."),
+    ("rahmat, raxmat", "Arzimaydi."),
 ]
 
 
@@ -151,55 +151,55 @@ def stat_oshir():
 
 TUGMALAR = {
     "keyboard": [
-        ["➕ Qo'shish", "📋 Ro'yxat"],
-        ["🟢 Yoqish", "🔴 O'chirish"],
-        ["📊 Holat", "📈 Statistika"],
-        ["🧩 Shablonlar", "❓ Yordam"],
+        ["Qo'shish", "Ro'yxat"],
+        ["Yoqish", "O'chirish"],
+        ["Holat", "Statistika"],
+        ["Shablonlar", "Yordam"],
     ],
     "resize_keyboard": True,
 }
 
 TUGMA_XARITASI = {
-    "➕ qo'shish": "/qosh",
-    "📋 ro'yxat": "/royxat",
-    "🟢 yoqish": "/on",
-    "🔴 o'chirish": "/off",
-    "📊 holat": "/holat",
-    "📈 statistika": "/stat",
-    "🧩 shablonlar": "/shablonlar",
-    "❓ yordam": "/yordam",
+    "qo'shish": "/qosh",
+    "ro'yxat": "/royxat",
+    "yoqish": "/on",
+    "o'chirish": "/off",
+    "holat": "/holat",
+    "statistika": "/stat",
+    "shablonlar": "/shablonlar",
+    "yordam": "/yordam",
 }
 
-YORDAM = """🤖 Shaxsiy Javob Boti — Buyruqlar:
+YORDAM = """Shaxsiy javob boti buyruqlari:
 
-🔐 Kirish va xavfsizlik:
-/kirish 000111 — egasi sifatida kirish
-/pin ESKI YANGI — kirish kodini o'zgartirish
+Kirish va xavfsizlik:
+/kirish 000111 - egasi sifatida kirish
+/pin ESKI YANGI - kirish kodini o'zgartirish
 
-⚙️ Asosiy boshqaruv:
-/on | /off — botni yoqish / o'chirish
-/holat — hozirgi sozlamalar
-/stat — kunlik statistika
+Asosiy boshqaruv:
+/on | /off - botni yoqish / o'chirish
+/holat - hozirgi sozlamalar
+/stat - kunlik statistika
 
-💬 Qoidalar (kalit so'zlar):
+Qoidalar:
 /qosh kalit1, kalit2 = javob1 | javob2
-/royxat — barcha qoidalar
-/ochir N — N-qoidani o'chirish
+/royxat - barcha qoidalar
+/ochir N - N-qoidani o'chirish
 
-🧩 Shablonlar:
+Shablonlar:
 /shablon nom = matn
-/shablonlar — ro'yxat
+/shablonlar - shablonlar ro'yxati
 /shablon_ochir nom
 
-👥 VIP va Blok:
+VIP va Blok:
 /vip ID | /vip_ochir ID
 /blok ID | /blok_ochir ID
 
-🌙 Rejimlar:
-/band MATN | /keldim — band rejimi
-/tun 23:00 07:00 | /tun yoq
-/media MATN | /media yoq — rasm/ovoz javobi
-/xulosa — oxirgi xabarlar"""
+Rejimlar:
+/band MATN | /keldim - band rejimi
+/tun 23:00 07:00 | /tun yoq - tungi rejim
+/media MATN | /media yoq - media javobi
+/xulosa - oxirgi xabarlar"""
 
 
 def buyruq(matn):
@@ -212,15 +212,15 @@ def buyruq(matn):
 
     if b == "/bekor":
         qoshish.clear()
-        return "❌ Bekor qilindi."
+        return "Bekor qilindi."
 
     if qoshish and not b.startswith("/"):
         if "kalit" not in qoshish:
             qoshish["kalit"] = matn.strip()
-            return "2️⃣ 2-qadam: javobni yozing (variantlarni | bilan ajrating)."
+            return "2-qadam: javobni yozing (variantlarni | bilan ajrating)."
         S["qoidalar"].insert(0, [qoshish.pop("kalit"), matn.strip()])
         saqla()
-        return "✅ Qoida qo'shildi."
+        return "Qoida qo'shildi."
 
     qoshish.clear()
 
@@ -232,59 +232,59 @@ def buyruq(matn):
             return "Namuna: /pin 000111 123456"
         eski, yangi = p
         if hash_pin(eski, S["pin_salt"]) != S["pin_hash"]:
-            return "❌ Eski PIN noto'g'ri."
+            return "Eski PIN noto'g'ri."
         if not re.fullmatch(r"\d{4,12}", yangi):
-            return "⚠️ Yangi PIN faqat raqamlardan (4-12 ta) iborat bo'lsin."
+            return "Yangi PIN 4-12 ta raqamdan iborat bo'lsin."
         salt = secrets.token_hex(8)
         S["pin_salt"] = salt
         S["pin_hash"] = hash_pin(yangi, salt)
         saqla()
-        return "✅ PIN kod muvaffaqiyatli o'zgartirildi."
+        return "PIN kod yangilandi."
     if b in ("/on", "/off"):
         S["yoniq"] = b == "/on"
         saqla()
-        return "🟢 Bot yoqildi." if S["yoniq"] else "🔴 Bot o'chirildi."
+        return "Bot yoqildi." if S["yoniq"] else "Bot o'chirildi."
     if b == "/holat":
-        tun = " - ".join(S["tun"]) if S["tun"] else "o‘chiq"
+        tun = " - ".join(S["tun"]) if S["tun"] else "o'chiq"
         return (
-            f"📊 Holat:\n"
-            f"👤 Egasi: {S['egasi']}\n"
-            f"⚡ Bot: {'🟢 yoniq' if S['yoniq'] else '🔴 o‘chiq'}\n"
-            f"⏳ Band rejimi: {S['band'] or 'yo‘q'}\n"
-            f"🌙 Tungi rejim: {tun}\n"
-            f"👥 VIP: {len(S['vip'])} | 🚫 Blok: {len(S['blok'])}\n"
-            f"✉️ Yuborilgan javoblar: {soni}"
+            f"Holat:\n"
+            f"Egasi: {S['egasi']}\n"
+            f"Bot: {'yoniq' if S['yoniq'] else 'o\'chiq'}\n"
+            f"Band rejimi: {S['band'] or 'yo\'q'}\n"
+            f"Tungi rejim: {tun}\n"
+            f"VIP: {len(S['vip'])} | Blok: {len(S['blok'])}\n"
+            f"Yuborilgan javoblar: {soni}"
         )
     if b == "/stat":
-        qatorlar = [f"📅 {k}: {v} ta" for k, v in sorted(S["stat_kun"].items())[-7:]]
-        return "📈 Oxirgi 7 kun:\n" + ("\n".join(qatorlar) or "Hali ma'lumot yo'q.")
+        qatorlar = [f"{k}: {v} ta" for k, v in sorted(S["stat_kun"].items())[-7:]]
+        return "Oxirgi 7 kun:\n" + ("\n".join(qatorlar) or "Ma'lumot yo'q.")
     if b == "/qosh" and not q:
         qoshish["kut"] = True
-        return "1️⃣ 1-qadam: kalit so'zlarni vergul bilan yozing.\nNamuna: kino, kinoga\nBekor qilish: /bekor"
+        return "1-qadam: kalit so'zlarni vergul bilan yozing. Bekor qilish: /bekor"
     if b == "/qosh" and "=" in q:
         k, _, j = q.partition("=")
         if k.strip() and j.strip(" |"):
             S["qoidalar"].insert(0, [k.strip(), j.strip()])
             saqla()
-            return "✅ Qo'shildi."
-        return "Namuna: /qosh salom, slm = Salom!"
+            return "Qoida qo'shildi."
+        return "Namuna: /qosh salom, slm = Salom."
     if b == "/royxat":
-        return "📋 Qoidalar:\n" + ("\n".join(f"{i}. {k} = {j}" for i, (k, j) in enumerate(S["qoidalar"], 1)) or "Bo'sh.")
+        return "Qoidalar:\n" + ("\n".join(f"{i}. {k} = {j}" for i, (k, j) in enumerate(S["qoidalar"], 1)) or "Bo'sh.")
     if b == "/ochir" and q.isdecimal() and 1 <= int(q) <= len(S["qoidalar"]):
         old = S["qoidalar"].pop(int(q) - 1)
         saqla()
-        return f"🗑 O'chirildi: {old[0]}"
+        return f"O'chirildi: {old[0]}"
     if b == "/shablon" and "=" in q:
         nom, _, mat = q.partition("=")
         S["shablonlar"][nom.strip().lower()] = mat.strip()
         saqla()
-        return "✅ Shablon saqlandi."
+        return "Shablon saqlandi."
     if b == "/shablonlar":
-        return "🧩 Shablonlar:\n" + ("\n".join(f"• {k}: {v}" for k, v in S["shablonlar"].items()) or "Shablon yo'q.")
+        return "Shablonlar:\n" + ("\n".join(f"{k}: {v}" for k, v in S["shablonlar"].items()) or "Shablon yo'q.")
     if b == "/shablon_ochir" and q.lower() in S["shablonlar"]:
         del S["shablonlar"][q.lower()]
         saqla()
-        return "🗑 Shablon o'chirildi."
+        return "Shablon o'chirildi."
     if b in ("/vip", "/vip_ochir", "/blok", "/blok_ochir") and q.lstrip("-").isdigit():
         cid = int(q)
         royxat_nomi = "vip" if "vip" in b else "blok"
@@ -294,15 +294,15 @@ def buyruq(matn):
         elif cid not in S[royxat_nomi]:
             S[royxat_nomi].append(cid)
         saqla()
-        return "✅ Ro'yxat yangilandi."
+        return "Ro'yxat yangilandi."
     if b == "/band" and q:
         S["band"] = q
         saqla()
-        return "⏳ Band rejimi yoqildi. O'chirish: /keldim"
+        return "Band rejimi yoqildi. O'chirish: /keldim"
     if b == "/keldim":
         S["band"] = ""
         saqla()
-        return "✅ Band rejimi o'chirildi."
+        return "Band rejimi o'chirildi."
     if b == "/tun":
         if q.lower() == "yoq":
             S["tun"] = []
@@ -313,13 +313,13 @@ def buyruq(matn):
             else:
                 return "Namuna: /tun 23:00 07:00 yoki /tun yoq"
         saqla()
-        return "🌙 Tungi rejim saqlandi."
+        return "Tungi rejim saqlandi."
     if b == "/media" and q:
         S["media_javob"] = "" if q.lower() == "yoq" else q
         saqla()
-        return "✅ Media javobi saqlandi."
+        return "Media javobi saqlandi."
     if b == "/xulosa":
-        return "📥 Oxirgi xabarlar:\n" + ("\n".join(kutayotgan[-20:]) or "Bo'sh.")
+        return "Oxirgi xabarlar:\n" + ("\n".join(kutayotgan[-20:]) or "Bo'sh.")
     return YORDAM
 
 
@@ -332,7 +332,7 @@ def shaxsiy_xabar(x):
 
     now = time.time()
     if blok_vaqti.get(uid, 0) > now:
-        yubor(uid, "⏳ Juda ko'p noto'g'ri urinish. Birozdan keyin urinib ko'ring.")
+        yubor(uid, "Juda ko'p noto'g'ri urinish. Birozdan keyin urinib ko'ring.")
         return
 
     if matn.startswith("/kirish"):
@@ -343,19 +343,19 @@ def shaxsiy_xabar(x):
             S["egasi"] = uid
             saqla()
             ulanishlar.clear()
-            yubor(uid, "✅ Kirish tasdiqlandi! Siz egasi sifatida ulandingiz.\n\n" + YORDAM, reply_markup=TUGMALAR)
+            yubor(uid, "Kirish tasdiqlandi.\n\n" + YORDAM, reply_markup=TUGMALAR)
         else:
             urinish[uid] = urinish.get(uid, 0) + 1
             if urinish[uid] >= 5:
                 blok_vaqti[uid] = now + 300
                 urinish[uid] = 0
-                yubor(uid, "🚫 5 marta xato kod. 5 daqiqaga bloklandi.")
+                yubor(uid, "5 marta xato kod. 5 daqiqaga bloklandi.")
             else:
-                yubor(uid, "❌ PIN kod noto'g'ri. Namuna: /kirish 000111")
+                yubor(uid, "PIN kod noto'g'ri. Namuna: /kirish 000111")
         return
 
     if S["egasi"] is None:
-        yubor(uid, "🔐 Avval /kirish 000111 yuboring.")
+        yubor(uid, "Avval /kirish 000111 yuboring.")
         return
 
     if uid == S["egasi"]:
@@ -393,7 +393,7 @@ def biznes_xabar(x):
     del kutayotgan[:-100]
 
     if bor(matn, S["shoshilinch"]):
-        yubor(egasi, f"🚨 SHOSHILINCH! {ism} ({chat_id}): {matn[:500]}")
+        yubor(egasi, f"SHOSHILINCH: {ism} ({chat_id}): {matn[:500]}")
 
     if not S["yoniq"] or not ruxsat:
         return
