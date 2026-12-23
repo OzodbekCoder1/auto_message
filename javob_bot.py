@@ -68,15 +68,10 @@ def yukla():
             S.update(json.load(f))
 
 
-
-
 def saqla():
     with open(FAYL + ".tmp", "w", encoding="utf-8") as f:
         json.dump(S, f, ensure_ascii=False, indent=2)
     os.replace(FAYL + ".tmp", FAYL)
-
-
-
 
 
 def token():
@@ -306,15 +301,6 @@ def yubor(chat, matn, **qoshimcha):
     for i in range(0, len(matn), 4000):
         api("sendMessage", chat_id=chat, text=matn[i:i + 4000], **qoshimcha)
 
-
-admin_id = os.environ.get("ADMIN_ID", "").strip()
-if S["egasi"] is None and admin_id.isdigit():
-    S["egasi"] = int(admin_id)
-    saqla()
-    try:
-        yubor(S["egasi"], f"Bot ishga tushdi. Agar kerak bo'lsa kod: {parol}", reply_markup=TUGMALAR)
-    except Exception:
-        pass
 
 def shaxsiy_xabar(x):
     global urinish
