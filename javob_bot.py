@@ -1,6 +1,7 @@
 """Telegram "Chat Automation" uchun shaxsiy javob boti.
 Hamma sozlash botning o'z chatida qilinadi. Qo'shimcha kutubxona kerak emas (Python 3.8+).
 """
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -10,15 +11,13 @@ import secrets
 import threading
 import time
 import urllib.request
-from datetime import datetime, timedelta, timezone
 
-TOKEN = "9156582254:AAHAeLopDX7hTjtC7MY3maSPHOgrjZH2_88"  # Render Environment Variables da BOT_TOKEN qo'ygan ma'qul
+TOKEN = "9156582254:AAHAeLopDX7hTjtC7MY3maSPHOgrjZH2_88"  # Xavfsizlik uchun keyin BotFather'da yangilang
+ADMIN_ID = 8256467158
 
 PAPKA = os.path.dirname(os.path.abspath(__file__))
 FAYL = os.path.join(PAPKA, "sozlamalar.json")
 TOSHKENT = timezone(timedelta(hours=5))
-
-
 
 BOSHLANGICH = [
     ("shoshilinch, tezda, zudlik bilan, srochno", "Shoshilinch bo'lsa, iltimos, qo'ng'iroq qiling."),
@@ -44,11 +43,16 @@ BOSHLANGICH = [
 
 def yangi_sozlama():
     return {
-        "egasi": None, "yoniq": True, "qoidalar": [list(q) for q in BOSHLANGICH],
+        "egasi": None,
+        "yoniq": True,
+        "qoidalar": [list(q) for q in BOSHLANGICH],
         "boshqa": "Xabaringizni oldim. Bo'shashim bilan javob beraman. (avtomatik javob)",
-        "tun": ["23:00", "07:00"], "tunmatn": "Uxlayapman, ertalab yozaman.",
-        "band": "", "shoshilinch": "shoshilinch, tezda, zudlik bilan, srochno",
-        "jimlik": 15, "tanaffus": 60,
+        "tun": ["23:00", "07:00"],
+        "tunmatn": "Uxlayapman, ertalab yozaman.",
+        "band": "",
+        "shoshilinch": "shoshilinch, tezda, zudlik bilan, srochno",
+        "jimlik": 15,
+        "tanaffus": 60,
     }
 
 
@@ -60,6 +64,10 @@ ozim_yozgan = {}
 yuborilgan = {}
 kutayotgan = []
 soni = 0
+
+
+def log(matn):
+    print(matn, flush=True)
 
 
 def yukla():
@@ -211,8 +219,10 @@ def buyruq(matn):
             if not sozlar(matn) or "=" in matn:
                 return "Faqat kalit so'zlarni yozing. Namuna: kino, kinoga"
             qoshish["kalit"] = matn.strip()
-            return ("2-qadam: javobni yozing.\nNamuna: Boramiz!\n"
-                    "Bir nechta variant: Boramiz! | Keyinroq aytaman")
+            return (
+                "2-qadam: javobni yozing.\nNamuna: Boramiz!\n"
+                "Bir nechta variant: Boramiz! | Keyinroq aytaman"
+            )
         if not matn.strip(" |"):
             return "Javob bo'sh bo'lmasin. Namuna: Boramiz!"
         kalit = qoshish["kalit"]
@@ -226,8 +236,10 @@ def buyruq(matn):
         return QOLLANMA + YORDAM
     if b == "/qosh" and not q:
         qoshish["boshlandi"] = True
-        return ("1-qadam: kalit so'zlarni vergul bilan yozing.\nNamuna: kino, kinoga\n"
-                "Bekor qilish: /bekor")
+        return (
+            "1-qadam: kalit so'zlarni vergul bilan yozing.\nNamuna: kino, kinoga\n"
+            "Bekor qilish: /bekor"
+        )
     if b in NAMUNA and not q:
         return "Shunday yozing:\n" + NAMUNA[b]
 
@@ -236,10 +248,12 @@ def buyruq(matn):
         natija = "Bot yoqildi." if S["yoniq"] else "Bot o'chirildi."
     elif b == "/holat":
         tun = " - ".join(S["tun"]) if S["tun"] else "o‘chiq"
-        return (f"Bot: {'yoniq' if S['yoniq'] else 'o‘chiq'}\nBand: {S['band'] or 'yo‘q'}\n"
-                f"Tungi rejim: {tun}\nTungi javob: {S['tunmatn']}\nBoshqa javob: {S['boshqa'] or 'jim'}\n"
-                f"Shoshilinch: {S['shoshilinch']}\nJimlik: {S['jimlik']} daqiqa\n"
-                f"Tanaffus: {S['tanaffus']} daqiqa\nYuborilgan javoblar: {soni}")
+        return (
+            f"Bot: {'yoniq' if S['yoniq'] else 'o‘chiq'}\nBand: {S['band'] or 'yo‘q'}\n"
+            f"Tungi rejim: {tun}\nTungi javob: {S['tunmatn']}\nBoshqa javob: {S['boshqa'] or 'jim'}\n"
+            f"Shoshilinch: {S['shoshilinch']}\nJimlik: {S['jimlik']} daqiqa\n"
+            f"Tanaffus: {S['tanaffus']} daqiqa\nYuborilgan javoblar: {soni}"
+        )
     elif b == "/royxat":
         return "\n".join(f"{i}. {k} = {j}" for i, (k, j) in enumerate(S["qoidalar"], 1)) or "Ro'yxat bo'sh."
     elif b == "/qosh":
@@ -309,8 +323,11 @@ def shaxsiy_xabar(x):
         return
     if S["egasi"] is None:
         if matn.startswith("/start"):
-            yubor(chat["id"], "Bu shaxsiy javob boti. Egasi bo'lsangiz, dastur ekranidagi kodni yuboring.\n"
-                              "Namuna: /kirish 123456")
+            yubor(
+                chat["id"],
+                "Bu shaxsiy javob boti. Egasi bo'lsangiz, dastur ekranidagi kodni yuboring.\n"
+                "Namuna: /kirish 123456",
+            )
         if urinish < 10 and matn.startswith("/kirish"):
             urinish += 1
             if matn.split()[1:] == [parol]:
@@ -389,20 +406,37 @@ def serverni_ishga_tushir():
     port = int(os.environ.get("PORT", "10000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), SoglikHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    print(f"HTTP port {port} da tinglanmoqda.")
+    log(f"HTTP port {port} da tinglanmoqda.")
+
+
+def egasini_aniqla():
+    env_admin = os.environ.get("ADMIN_ID", "").strip()
+    admin_id = int(env_admin) if env_admin.isdigit() else ADMIN_ID
+    if admin_id:
+        S["egasi"] = admin_id
+        saqla()
+        try:
+            yubor(admin_id, "Bot ishga tushdi va siz egasi sifatida ulandingiz.", reply_markup=TUGMALAR)
+        except Exception as xato:
+            log(f"Adminga xabar yuborilmadi: {xato}")
 
 
 def main():
     yukla()
+    egasini_aniqla()
     serverni_ishga_tushir()
-    print("Bot ishga tushdi. To'xtatish: Ctrl+C")
+    log("Bot ishga tushdi.")
     if S["egasi"] is None:
-        print(f"Botingiz chatiga shuni yuboring:  /kirish {parol}")
+        log(f"Botingiz chatiga shuni yuboring:  /kirish {parol}")
     offset = 0
     while True:
         try:
-            yangiliklar = api("getUpdates", offset=offset, timeout=50,
-                              allowed_updates=["message", "business_connection", "business_message"])
+            yangiliklar = api(
+                "getUpdates",
+                offset=offset,
+                timeout=50,
+                allowed_updates=["message", "business_connection", "business_message"],
+            )
             for y in yangiliklar:
                 offset = y["update_id"] + 1
                 try:
@@ -413,9 +447,9 @@ def main():
                     elif "business_message" in y:
                         biznes_xabar(y["business_message"])
                 except Exception as xato:
-                    print("Xabarda xato:", xato)
+                    log(f"Xabarda xato: {xato}")
         except Exception as xato:
-            print("Ulanishda xato:", xato)
+            log(f"Ulanishda xato: {xato}")
             time.sleep(5)
 
 
