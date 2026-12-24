@@ -1,4 +1,5 @@
-"""Telegram "Chat Automation" uchun shaxsiy javob boti.
+"""Telegram "Chat Automation" uchun ko'p foydalanuvchili shaxsiy javob boti.
+Egasi (8256467158) PIN-kodsiz kiradi. Boshqalar PIN-kod bilan oddiy foydalanuvchi bo'lib kiradi.
 Qo'shimcha kutubxona kerak emas (Python 3.8+).
 """
 from datetime import datetime, timedelta, timezone
@@ -14,7 +15,7 @@ import time
 import urllib.request
 
 TOKEN = os.environ.get("BOT_TOKEN", "9156582254:AAHAeLopDX7hTjtC7MY3maSPHOgrjZH2_88").strip()
-DEFAULT_ADMIN_ID = 8256467158
+OWNER_ID = 8256467158
 DEFAULT_PIN = "000111"
 
 PAPKA = os.path.dirname(os.path.abspath(__file__))
@@ -34,12 +35,8 @@ def hash_pin(pin: str, salt: str) -> str:
     return hashlib.sha256(f"{salt}:{pin}".encode("utf-8")).hexdigest()
 
 
-def yangi_sozlama():
-    salt = secrets.token_hex(8)
+def yangi_foydalanuvchi():
     return {
-        "egasi": None,
-        "pin_salt": salt,
-        "pin_hash": hash_pin(DEFAULT_PIN, salt),
         "yoniq": True,
         "qoidalar": [list(q) for q in BOSHLANGICH],
         "shablonlar": {"manzil": "Toshkent", "tolov": "Karta yoki naqd."},
@@ -54,18 +51,27 @@ def yangi_sozlama():
         "jimlik": 15,
         "tanaffus": 60,
         "stat_kun": {},
+        "soni": 0,
     }
 
 
-S = yangi_sozlama()
+def yangi_baza():
+    salt = secrets.token_hex(8)
+    return {
+        "pin_salt": salt,
+        "pin_hash": hash_pin(DEFAULT_PIN, salt),
+        "users": {str(OWNER_ID): yangi_foydalanuvchi()},
+    }
+
+
+DB = yangi_baza()
 urinish = {}
 blok_vaqti = {}
 ulanishlar = {}
 ozim_yozgan = {}
 yuborilgan = {}
-kutayotgan = []
+kutayotgan = {}
 qoshish = {}
-soni = 0
 
 
 def log(matn):
@@ -73,19 +79,24 @@ def log(matn):
 
 
 def yukla():
+    global DB
     if os.path.exists(FAYL):
         with open(FAYL, encoding="utf-8") as f:
-            S.update(json.load(f))
-    if not S.get("pin_salt") or not S.get("pin_hash"):
+            data = json.load(f)
+        if "users" in data:
+            DB.update(data)
+    if not DB.get("pin_salt") or not DB.get("pin_hash"):
         salt = secrets.token_hex(8)
-        S["pin_salt"] = salt
-        S["pin_hash"] = hash_pin(DEFAULT_PIN, salt)
+        DB["pin_salt"] = salt
+        DB["pin_hash"] = hash_pin(DEFAULT_PIN, salt)
+    if str(OWNER_ID) not in DB["users"]:
+        DB["users"][str(OWNER_ID)] = yangi_foydalanuvchi()
 
 
 def saqla():
     tmp = FAYL + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(S, f, ensure_ascii=False, indent=2)
+        json.dump(DB, f, ensure_ascii=False, indent=2)
     os.replace(tmp, FAYL)
 
 
@@ -117,36 +128,37 @@ def bor(matn, qator):
     return any(k.strip() and k in toza for k in kalitlar)
 
 
-def tunmi():
-    if not S["tun"]:
+def tunmi(u):
+    if not u["tun"]:
         return False
     hozir = datetime.now(TOSHKENT).strftime("%H:%M")
-    bosh, oxir = S["tun"]
+    bosh, oxir = u["tun"]
     return (bosh <= hozir < oxir) if bosh <= oxir else (hozir >= bosh or hozir < oxir)
 
 
-def kalit_javob(matn):
-    for kalit, javob in S["qoidalar"]:
+def kalit_javob(u, matn):
+    for kalit, javob in u["qoidalar"]:
         if bor(matn, kalit):
             variantlar = [v.strip() for v in javob.split("|") if v.strip()]
             return random.choice(variantlar)
     return None
 
 
-def javob_tanla(matn, is_vip=False):
-    if S["band"] and not is_vip:
-        return S["band"], "band"
-    if tunmi() and not is_vip:
-        return S["tunmatn"], "tun"
-    kj = kalit_javob(matn)
+def javob_tanla(u, matn, is_vip=False):
+    if u["band"] and not is_vip:
+        return u["band"], "band"
+    if tunmi(u) and not is_vip:
+        return u["tunmatn"], "tun"
+    kj = kalit_javob(u, matn)
     if kj:
         return kj, None
-    return S["boshqa"], "boshqa"
+    return u["boshqa"], "boshqa"
 
 
-def stat_oshir():
+def stat_oshir(u):
     kun = datetime.now(TOSHKENT).strftime("%Y-%m-%d")
-    S["stat_kun"][kun] = S["stat_kun"].get(kun, 0) + 1
+    u["stat_kun"][kun] = u["stat_kun"].get(kun, 0) + 1
+    u["soni"] = u.get("soni", 0) + 1
 
 
 TUGMALAR = {
@@ -170,11 +182,7 @@ TUGMA_XARITASI = {
     "yordam": "/yordam",
 }
 
-YORDAM = """Shaxsiy javob boti buyruqlari:
-
-Kirish va xavfsizlik:
-/kirish 000111 - egasi sifatida kirish
-/pin ESKI YANGI - kirish kodini o'zgartirish
+YORDAM_USER = """Shaxsiy javob boti buyruqlari:
 
 Asosiy boshqaruv:
 /on | /off - botni yoqish / o'chirish
@@ -201,126 +209,154 @@ Rejimlar:
 /media MATN | /media yoq - media javobi
 /xulosa - oxirgi xabarlar"""
 
+YORDAM_OWNER = YORDAM_USER + """
 
-def buyruq(matn):
+Egasi uchun buyruqlar:
+/pin YANGI_KOD - kirish PIN-kodini o'zgartirish
+/foydalanuvchilar - ulangan foydalanuvchilar ro'yxati
+/chiqar ID - foydalanuvchidan ruxsatni olib qo'yish"""
+
+
+def buyruq(uid, matn):
+    u = DB["users"][str(uid)]
+    egami = uid == OWNER_ID
+    yordam_matn = YORDAM_OWNER if egami else YORDAM_USER
     matn = TUGMA_XARITASI.get(matn.strip().lower(), matn)
     qism = matn.split(maxsplit=1)
     if not qism:
-        return YORDAM
+        return yordam_matn
     b = qism[0].lower()
     q = qism[1].strip() if len(qism) > 1 else ""
 
     if b == "/bekor":
-        qoshish.clear()
+        qoshish.pop(uid, None)
         return "Bekor qilindi."
 
-    if qoshish and not b.startswith("/"):
-        if "kalit" not in qoshish:
-            qoshish["kalit"] = matn.strip()
+    if uid in qoshish and not b.startswith("/"):
+        if "kalit" not in qoshish[uid]:
+            qoshish[uid]["kalit"] = matn.strip()
             return "2-qadam: javobni yozing (variantlarni | bilan ajrating)."
-        S["qoidalar"].insert(0, [qoshish.pop("kalit"), matn.strip()])
+        u["qoidalar"].insert(0, [qoshish.pop(uid)["kalit"], matn.strip()])
         saqla()
         return "Qoida qo'shildi."
 
-    qoshish.clear()
+    qoshish.pop(uid, None)
 
     if b in ("/start", "/yordam"):
-        return YORDAM
+        return yordam_matn
+
     if b == "/pin":
-        p = q.split()
-        if len(p) != 2:
-            return "Namuna: /pin 000111 123456"
-        eski, yangi = p
-        if hash_pin(eski, S["pin_salt"]) != S["pin_hash"]:
-            return "Eski PIN noto'g'ri."
-        if not re.fullmatch(r"\d{4,12}", yangi):
-            return "Yangi PIN 4-12 ta raqamdan iborat bo'lsin."
+        if not egami:
+            return "Bu buyruq faqat bot egasi uchun."
+        if not re.fullmatch(r"\d{4,12}", q):
+            return "Namuna: /pin 123456 (4-12 ta raqam)"
         salt = secrets.token_hex(8)
-        S["pin_salt"] = salt
-        S["pin_hash"] = hash_pin(yangi, salt)
+        DB["pin_salt"] = salt
+        DB["pin_hash"] = hash_pin(q, salt)
         saqla()
         return "PIN kod yangilandi."
+
+    if b == "/foydalanuvchilar":
+        if not egami:
+            return "Bu buyruq faqat bot egasi uchun."
+        qatorlar = [
+            f"{k} {'(egasi)' if k == str(OWNER_ID) else '(oddiy)'}"
+            for k in DB["users"].keys()
+        ]
+        return "Foydalanuvchilar:\n" + "\n".join(qatorlar)
+
+    if b == "/chiqar":
+        if not egami:
+            return "Bu buyruq faqat bot egasi uchun."
+        if q == str(OWNER_ID):
+            return "Egasini o'chirib bo'lmaydi."
+        if q in DB["users"]:
+            del DB["users"][q]
+            saqla()
+            return f"Foydalanuvchi o'chirildi: {q}"
+        return "Bunday foydalanuvchi topilmadi."
+
     if b in ("/on", "/off"):
-        S["yoniq"] = b == "/on"
+        u["yoniq"] = b == "/on"
         saqla()
-        return "Bot yoqildi." if S["yoniq"] else "Bot o'chirildi."
+        return "Bot yoqildi." if u["yoniq"] else "Bot o'chirildi."
     if b == "/holat":
-        tun = " - ".join(S["tun"]) if S["tun"] else "o'chiq"
+        tun = " - ".join(u["tun"]) if u["tun"] else "o'chiq"
         return (
-            f"Holat:\n"
-            f"Egasi: {S['egasi']}\n"
-            f"Bot: {'yoniq' if S['yoniq'] else 'o\'chiq'}\n"
-            f"Band rejimi: {S['band'] or 'yo\'q'}\n"
+            f"Holat ({'egasi' if egami else 'foydalanuvchi'}):\n"
+            f"ID: {uid}\n"
+            f"Bot: {'yoniq' if u['yoniq'] else 'o\'chiq'}\n"
+            f"Band rejimi: {u['band'] or 'yo\'q'}\n"
             f"Tungi rejim: {tun}\n"
-            f"VIP: {len(S['vip'])} | Blok: {len(S['blok'])}\n"
-            f"Yuborilgan javoblar: {soni}"
+            f"VIP: {len(u['vip'])} | Blok: {len(u['blok'])}\n"
+            f"Yuborilgan javoblar: {u.get('soni', 0)}"
         )
     if b == "/stat":
-        qatorlar = [f"{k}: {v} ta" for k, v in sorted(S["stat_kun"].items())[-7:]]
+        qatorlar = [f"{k}: {v} ta" for k, v in sorted(u["stat_kun"].items())[-7:]]
         return "Oxirgi 7 kun:\n" + ("\n".join(qatorlar) or "Ma'lumot yo'q.")
     if b == "/qosh" and not q:
-        qoshish["kut"] = True
+        qoshish[uid] = {}
         return "1-qadam: kalit so'zlarni vergul bilan yozing. Bekor qilish: /bekor"
     if b == "/qosh" and "=" in q:
         k, _, j = q.partition("=")
         if k.strip() and j.strip(" |"):
-            S["qoidalar"].insert(0, [k.strip(), j.strip()])
+            u["qoidalar"].insert(0, [k.strip(), j.strip()])
             saqla()
             return "Qoida qo'shildi."
         return "Namuna: /qosh salom, slm = Salom."
     if b == "/royxat":
-        return "Qoidalar:\n" + ("\n".join(f"{i}. {k} = {j}" for i, (k, j) in enumerate(S["qoidalar"], 1)) or "Bo'sh.")
-    if b == "/ochir" and q.isdecimal() and 1 <= int(q) <= len(S["qoidalar"]):
-        old = S["qoidalar"].pop(int(q) - 1)
+        return "Qoidalar:\n" + ("\n".join(f"{i}. {k} = {j}" for i, (k, j) in enumerate(u["qoidalar"], 1)) or "Bo'sh.")
+    if b == "/ochir" and q.isdecimal() and 1 <= int(q) <= len(u["qoidalar"]):
+        old = u["qoidalar"].pop(int(q) - 1)
         saqla()
         return f"O'chirildi: {old[0]}"
     if b == "/shablon" and "=" in q:
         nom, _, mat = q.partition("=")
-        S["shablonlar"][nom.strip().lower()] = mat.strip()
+        u["shablonlar"][nom.strip().lower()] = mat.strip()
         saqla()
         return "Shablon saqlandi."
     if b == "/shablonlar":
-        return "Shablonlar:\n" + ("\n".join(f"{k}: {v}" for k, v in S["shablonlar"].items()) or "Shablon yo'q.")
-    if b == "/shablon_ochir" and q.lower() in S["shablonlar"]:
-        del S["shablonlar"][q.lower()]
+        return "Shablonlar:\n" + ("\n".join(f"{k}: {v}" for k, v in u["shablonlar"].items()) or "Shablon yo'q.")
+    if b == "/shablon_ochir" and q.lower() in u["shablonlar"]:
+        del u["shablonlar"][q.lower()]
         saqla()
         return "Shablon o'chirildi."
     if b in ("/vip", "/vip_ochir", "/blok", "/blok_ochir") and q.lstrip("-").isdigit():
         cid = int(q)
         royxat_nomi = "vip" if "vip" in b else "blok"
         if "ochir" in b:
-            if cid in S[royxat_nomi]:
-                S[royxat_nomi].remove(cid)
-        elif cid not in S[royxat_nomi]:
-            S[royxat_nomi].append(cid)
+            if cid in u[royxat_nomi]:
+                u[royxat_nomi].remove(cid)
+        elif cid not in u[royxat_nomi]:
+            u[royxat_nomi].append(cid)
         saqla()
         return "Ro'yxat yangilandi."
     if b == "/band" and q:
-        S["band"] = q
+        u["band"] = q
         saqla()
         return "Band rejimi yoqildi. O'chirish: /keldim"
     if b == "/keldim":
-        S["band"] = ""
+        u["band"] = ""
         saqla()
         return "Band rejimi o'chirildi."
     if b == "/tun":
         if q.lower() == "yoq":
-            S["tun"] = []
+            u["tun"] = []
         else:
             p = q.split()
             if len(p) == 2 and all(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", x) for x in p):
-                S["tun"] = p
+                u["tun"] = p
             else:
                 return "Namuna: /tun 23:00 07:00 yoki /tun yoq"
         saqla()
         return "Tungi rejim saqlandi."
     if b == "/media" and q:
-        S["media_javob"] = "" if q.lower() == "yoq" else q
+        u["media_javob"] = "" if q.lower() == "yoq" else q
         saqla()
         return "Media javobi saqlandi."
     if b == "/xulosa":
-        return "Oxirgi xabarlar:\n" + ("\n".join(kutayotgan[-20:]) or "Bo'sh.")
-    return YORDAM
+        return "Oxirgi xabarlar:\n" + ("\n".join(kutayotgan.get(uid, [])[-20:]) or "Bo'sh.")
+    return yordam_matn
 
 
 def shaxsiy_xabar(x):
@@ -330,6 +366,20 @@ def shaxsiy_xabar(x):
     uid = chat["id"]
     matn = (x.get("text") or "").strip()
 
+    # Egasi PIN-kodsiz to'g'ridan-to'g'ri kiradi
+    if uid == OWNER_ID:
+        if str(OWNER_ID) not in DB["users"]:
+            DB["users"][str(OWNER_ID)] = yangi_foydalanuvchi()
+            saqla()
+        yubor(uid, buyruq(uid, matn), reply_markup=TUGMALAR)
+        return
+
+    # Ruxsat olgan oddiy foydalanuvchilar
+    if str(uid) in DB["users"]:
+        yubor(uid, buyruq(uid, matn), reply_markup=TUGMALAR)
+        return
+
+    # Yangi foydalanuvchilar uchun PIN bilan kirish
     now = time.time()
     if blok_vaqti.get(uid, 0) > now:
         yubor(uid, "Juda ko'p noto'g'ri urinish. Birozdan keyin urinib ko'ring.")
@@ -338,12 +388,11 @@ def shaxsiy_xabar(x):
     if matn.startswith("/kirish"):
         qismlar = matn.split()
         pin = qismlar[1] if len(qismlar) > 1 else ""
-        if hash_pin(pin, S["pin_salt"]) == S["pin_hash"]:
+        if hash_pin(pin, DB["pin_salt"]) == DB["pin_hash"]:
             urinish.pop(uid, None)
-            S["egasi"] = uid
+            DB["users"][str(uid)] = yangi_foydalanuvchi()
             saqla()
-            ulanishlar.clear()
-            yubor(uid, "Kirish tasdiqlandi.\n\n" + YORDAM, reply_markup=TUGMALAR)
+            yubor(uid, "Kirish tasdiqlandi. Siz oddiy foydalanuvchi sifatida ulandingiz.\n\n" + YORDAM_USER, reply_markup=TUGMALAR)
         else:
             urinish[uid] = urinish.get(uid, 0) + 1
             if urinish[uid] >= 5:
@@ -354,12 +403,7 @@ def shaxsiy_xabar(x):
                 yubor(uid, "PIN kod noto'g'ri. Namuna: /kirish 000111")
         return
 
-    if S["egasi"] is None:
-        yubor(uid, "Avval /kirish 000111 yuboring.")
-        return
-
-    if uid == S["egasi"]:
-        yubor(uid, buyruq(matn), reply_markup=TUGMALAR)
+    yubor(uid, "Botdan foydalanish uchun PIN-kod yuboring. Namuna: /kirish 000111")
 
 
 def ulanishni_saqla(u):
@@ -368,58 +412,57 @@ def ulanishni_saqla(u):
 
 
 def biznes_xabar(x):
-    global soni
     ulanish = x["business_connection_id"]
     if ulanish not in ulanishlar:
         ulanishni_saqla(api("getBusinessConnection", business_connection_id=ulanish))
     egasi, ruxsat = ulanishlar[ulanish]
-    if egasi != S["egasi"] or "sender_business_bot" in x:
+    if str(egasi) not in DB["users"] or "sender_business_bot" in x:
         return
 
+    u = DB["users"][str(egasi)]
     chat_id = x["chat"]["id"]
-    if chat_id in S["blok"]:
+    if chat_id in u["blok"]:
         return
 
     kim = x.get("from", {})
     ism = x["chat"].get("first_name") or x["chat"].get("username") or str(chat_id)
     if kim.get("id") == egasi:
-        ozim_yozgan[chat_id] = time.time()
+        ozim_yozgan[(egasi, chat_id)] = time.time()
         return
     if kim.get("is_bot"):
         return
 
     matn = x.get("text") or x.get("caption") or ""
-    kutayotgan.append(f"{datetime.now(TOSHKENT).strftime('%H:%M')} {ism}: {matn[:80] or '(media)'} [{chat_id}]")
-    del kutayotgan[:-100]
+    kutayotgan.setdefault(egasi, []).append(f"{datetime.now(TOSHKENT).strftime('%H:%M')} {ism}: {matn[:80] or '(media)'} [{chat_id}]")
+    del kutayotgan[egasi][:-100]
 
-    if bor(matn, S["shoshilinch"]):
+    if bor(matn, u["shoshilinch"]):
         yubor(egasi, f"SHOSHILINCH: {ism} ({chat_id}): {matn[:500]}")
 
-    if not S["yoniq"] or not ruxsat:
+    if not u["yoniq"] or not ruxsat:
         return
 
-    is_vip = chat_id in S["vip"]
-    if not is_vip and time.time() - ozim_yozgan.get(chat_id, 0) < S["jimlik"] * 60:
+    is_vip = chat_id in u["vip"]
+    if not is_vip and time.time() - ozim_yozgan.get((egasi, chat_id), 0) < u["jimlik"] * 60:
         return
 
     if "text" not in x:
-        javob = S["media_javob"]
+        javob = u["media_javob"]
         tur = "media"
     else:
-        javob, tur = javob_tanla(matn, is_vip=is_vip)
+        javob, tur = javob_tanla(u, matn, is_vip=is_vip)
 
     if not javob:
         return
 
-    kutish = 10 if is_vip else (S["tanaffus"] * 60 if tur else 30)
-    kalit = (chat_id, tur or tozala(matn))
+    kutish = 10 if is_vip else (u["tanaffus"] * 60 if tur else 30)
+    kalit = (egasi, chat_id, tur or tozala(matn))
     if time.time() - yuborilgan.get(kalit, 0) < kutish:
         return
 
     api("sendMessage", business_connection_id=ulanish, chat_id=chat_id, text=javob)
     yuborilgan[kalit] = time.time()
-    soni += 1
-    stat_oshir()
+    stat_oshir(u)
     saqla()
 
 
@@ -435,10 +478,6 @@ class SoglikHandler(BaseHTTPRequestHandler):
 
 def main():
     yukla()
-    if S["egasi"] is None and DEFAULT_ADMIN_ID:
-        S["egasi"] = DEFAULT_ADMIN_ID
-        saqla()
-
     port = int(os.environ.get("PORT", "10000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), SoglikHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
